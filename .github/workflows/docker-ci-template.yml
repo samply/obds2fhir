@@ -46,3 +46,37 @@ jobs:
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  testdata:
+    # Test data generator, see testdata/README.md
+    uses: samply/github-workflows/.github/workflows/docker-ci.yml@main
+    with:
+      image-name: "samply/obds2fhir-testdata"
+      push-to: ghcr.io
+      build-file: testdata/Dockerfile
+      build-args: REVISION=${{ github.sha }}
+      build-platforms: "linux/amd64"
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  testdata-run:
+    # Generates test data, which fails if obds2fhir rejects any of it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f testdata/Dockerfile -t testdata .
+      - run: docker run --rm testdata dktk --seed 1 --out /tmp/testdata
+
+  testdata-types:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: testdata
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install mypy==2.4.1 types-lxml==2026.2.16
+      - run: mypy --strict .
